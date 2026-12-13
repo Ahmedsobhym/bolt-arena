@@ -242,15 +242,26 @@ function nearestEnemy(){let best=null,bd=720;for(const o of others)if(o.al){cons
 /* ---------- sound: a cartoon scream when robots or barrels touch ---------- */
 let AC=null,muted=store.get('ba-mute')==='1',touching=false,screamCd=0;
 function audio(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return null}}if(AC.state==='suspended')AC.resume().catch(()=>{});return AC}
-function scream(vol){const ac=audio();if(!ac||muted)return;const t=ac.currentTime+.01,d=.7+Math.random()*.3,f=820+Math.random()*260;
+/* soft feminine "آه" / "آي" of pain: voiced source shaped by female vowel formants */
+function scream(vol){const ac=audio();if(!ac||muted)return;const t=ac.currentTime+.01,ai=Math.random()<.5,d=ai?.5:.62,f=390+Math.random()*80;
   const o=ac.createOscillator();o.type='sawtooth';
-  o.frequency.setValueAtTime(f*.75,t);o.frequency.linearRampToValueAtTime(f*1.3,t+.1);o.frequency.linearRampToValueAtTime(f*1.15,t+d*.55);o.frequency.exponentialRampToValueAtTime(f*.55,t+d);
-  const lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.value=6.5+Math.random()*2;lg.gain.value=f*.045;lfo.connect(lg);lg.connect(o.frequency);
-  const out=ac.createGain();out.gain.setValueAtTime(0,t);out.gain.linearRampToValueAtTime(.32*vol,t+.035);out.gain.setValueAtTime(.32*vol,t+d*.65);out.gain.exponentialRampToValueAtTime(.0008,t+d);
-  for(const[ff,q,g]of[[1000,5,1],[1550,7,.55],[2950,9,.3],[3900,10,.15]]){const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=ff;bp.Q.value=q;const gg=ac.createGain();gg.gain.value=g*3.2;o.connect(bp);bp.connect(gg);gg.connect(out)}
-  const nb=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),ch0=nb.getChannelData(0);for(let i=0;i<ch0.length;i++)ch0[i]=Math.random()*2-1;
-  const ns=ac.createBufferSource();ns.buffer=nb;const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=2500;const ng=ac.createGain();ng.gain.value=.05;ns.connect(hp);hp.connect(ng);ng.connect(out);
-  out.connect(ac.destination);o.start(t);lfo.start(t);ns.start(t);o.stop(t+d+.05);lfo.stop(t+d+.05);ns.stop(t+d+.05)}
+  o.frequency.setValueAtTime(f*1.12,t);o.frequency.linearRampToValueAtTime(f*1.28,t+.07);o.frequency.exponentialRampToValueAtTime(f*(ai?1.05:.78),t+d*.8);o.frequency.exponentialRampToValueAtTime(f*.7,t+d);
+  const lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.value=5.5;lg.gain.value=f*.015;lfo.connect(lg);lg.connect(o.frequency);
+  const soft=ac.createBiquadFilter();soft.type='lowpass';soft.frequency.value=3600;soft.Q.value=.5;o.connect(soft);
+  const voice=ac.createGain();voice.gain.setValueAtTime(0,t);voice.gain.linearRampToValueAtTime(.2*vol,t+.05);voice.gain.setValueAtTime(.2*vol,t+d*.45);voice.gain.exponentialRampToValueAtTime(.0008,t+d);
+  // formants: /a/ throughout for "آه", gliding /a/ -> /i/ for "آي"
+  const F=[[900,330,1,7],[1450,2650,.6,9],[2850,3300,.28,10]];
+  for(const[fa,fi,g,q]of F){const bp=ac.createBiquadFilter();bp.type='bandpass';bp.Q.value=q;bp.frequency.setValueAtTime(fa,t);
+    if(ai){bp.frequency.setValueAtTime(fa,t+d*.35);bp.frequency.linearRampToValueAtTime(fi,t+d*.7)}
+    const gg=ac.createGain();gg.gain.value=g*3;soft.connect(bp);bp.connect(gg);gg.connect(voice)}
+  // breath: a soft onset, and the trailing "ه" for "آه"
+  const nb=ac.createBuffer(1,Math.ceil(ac.sampleRate*(d+.25)),ac.sampleRate),c0=nb.getChannelData(0);for(let i=0;i<c0.length;i++)c0[i]=Math.random()*2-1;
+  const ns=ac.createBufferSource();ns.buffer=nb;const nf=ac.createBiquadFilter();nf.type='bandpass';nf.frequency.value=1600;nf.Q.value=.8;
+  const ng=ac.createGain();ng.gain.setValueAtTime(.012*vol,t);ng.gain.linearRampToValueAtTime(.02*vol,t+.04);ng.gain.linearRampToValueAtTime(.008*vol,t+d*.6);
+  if(!ai){ng.gain.linearRampToValueAtTime(.05*vol,t+d*.95);ng.gain.exponentialRampToValueAtTime(.0008,t+d+.22)}else ng.gain.exponentialRampToValueAtTime(.0008,t+d);
+  ns.connect(nf);nf.connect(ng);
+  const out=ac.createGain();out.gain.value=1;voice.connect(out);ng.connect(out);out.connect(ac.destination);
+  o.start(t);lfo.start(t);ns.start(t);o.stop(t+d+.05);lfo.stop(t+d+.05);ns.stop(t+d+.25)}
 function bump(now){let hit=false;const tip=(o)=>[o.x+Math.cos(o.a)*(R+14),o.y+Math.sin(o.a)*(R+14)];const[mtx,mty]=tip(me);
   for(const o of others){if(!o.al)continue;let dx=me.x-o.x,dy=me.y-o.y,d=Math.hypot(dx,dy);
     if(d<2*R){if(d<.01){dx=Math.random()-.5;dy=Math.random()-.5;d=Math.hypot(dx,dy)}me.x+=dx/d*(2*R-d);me.y+=dy/d*(2*R-d);hit=true}
